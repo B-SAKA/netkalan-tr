@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetKalan — 2026/2027 Dijital Gelir, 20/B Stopaj ve Net Kazanç Hesaplayıcı</title>
+  <meta name="description" content="GVK Mükerrer 20/B %15 banka kesintisi, döviz bazlı gelirlerin TCMB güncel kuruyla TL karşılığı ve tahmini net kazanç simülatörü." />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --good: #22c55e;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+    .container { max-width: 760px; margin: 0 auto; }
+    header { margin-bottom: 24px; }
+    h1 { margin: 0 0 6px; font-size: 1.8rem; color: var(--accent); }
+    .subtitle { color: var(--muted); margin: 0; font-size: 0.95rem; }
+    .rate-bar {
+      margin-top: 12px;
+      padding: 10px 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 1rem;
+    }
+    .results {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+    .stat {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .stat-label { font-size: 0.8rem; color: var(--muted); }
+    .stat-value { font-size: 1.25rem; font-weight: 700; margin-top: 4px; }
+    .good { color: var(--good); }
+    .warn { color: var(--warn); }
+    .alert {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 8px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid var(--warn);
+      font-size: 0.88rem;
+      display: none;
+    }
+    footer {
+      margin-top: 24px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>NetKalan</h1>
+      <p class="subtitle">2026 Dijital Gelir (GVK Mükerrer 20/B %15 Stopaj) &amp; Döviz Bazlı Net Kazanç Simülatörü</p>
+      <div class="rate-bar">
+        <span id="rateInfo">TCMB Kurları yükleniyor...</span>
+        <span id="rateDate">Güncelleme: —</span>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="grid">
+        <div>
+          <label for="amount">Aylık Brüt Gelir</label>
+          <input type="number" id="amount" value="1000" min="0" step="10" />
+        </div>
+        <div>
+          <label for="currency">Para Birimi</label>
+          <select id="currency">
+            <option value="USD">USD ($)</option>
+            <option value="EUR">EUR (€)</option>
+            <option value="TRY">TRY (₺)</option>
+          </select>
+        </div>
+        <div>
+          <label for="bagkur">Aylık Bağ-Kur Primi (TL, 4-A sigortan varsa 0 yaz)</label>
+          <input type="number" id="bagkur" value="0" min="0" step="100" />
+        </div>
+      </div>
+
+      <div class="results">
+        <div class="stat">
+          <div class="stat-label">Aylık Brüt (TL)</div>
+          <div class="stat-value" id="grossTry">0 ₺</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">%15 Banka Stopajı (20/B)</div>
+          <div class="stat-value warn" id="taxTry">0 ₺</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Aylık Net Kalan</div>
+          <div class="stat-value good" id="netTry">0 ₺</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Yıllık Tahmini Brüt</div>
+          <div class="stat-value" id="annualGross">0 ₺</div>
+        </div>
+      </div>
+
+      <div class="alert" id="limitAlert">
+        Dikkat: Yıllık tahmini brüt geliriniz 2026 GVK Mükerrer 20/B istisna sınırı olan 5.300.000 TL'yi aşıyor. Sınır aşımında yıllık gelir vergisi beyannamesi gerekir.
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin-top:0; font-size:1.1rem;">Nasıl Hesaplanır?</h2>
+      <p style="color:var(--muted); font-size:0.9rem; margin-bottom:0;">
+        Gelir Vergisi Kanunu Mükerrer 20/B kapsamındaki dijital gelirlerde, vergi dairesinden alınan istisna belgesiyle tanımlanan banka hesabına gelen tutarlardan banka tarafından doğrudan %15 gelir vergisi kesintisi yapılır. 2026 yılı için yıllık 5.300.000 TL sınırının altında kalınması durumunda ayrıca beyanname verilmez. Başka bir işte 4-A (SSK) sigortası bulunmayanlar için 4-B (Bağ-Kur) prim yükümlülüğü ayrıca dikkate alınmalıdır.
+      </p>
+    </section>
+
+    <footer>
+      <strong>Yasal Uyarı &amp; Gizlilik (KVKK):</strong> Bu araç yalnızca ön bilgilendirme ve simülasyon amaçlıdır; resmi mali müşavirlik, hukuki danışmanlık veya vergi beyanı yerine geçmez. Tüm hesaplamalar doğrudan kendi tarayıcınızda çalışır; girdiğiniz rakamlar hiçbir sunucuya gönderilmez veya kaydedilmez.
+    </footer>
+  </div>
+
+  <script>
+    const LIMIT_2026 = 5300000;
+    let rates = { USD: 51.26, EUR: 54.00, updated: "Varsayılan (TCMB bekleniyor)" };
+
+    const fmt = (n) => new Intl.NumberFormat("tr-TR", {
+      style: "currency", currency: "TRY", maximumFractionDigits: 2
+    }).format(n);
+
+    function calculate() {
+      const amount = parseFloat(document.getElementById("amount").value) || 0;
+      const currency = document.getElementById("currency").value;
+      const bagkur = parseFloat(document.getElementById("bagkur").value) || 0;
+
+      const rate = currency === "TRY" ? 1 : (rates[currency] || 1);
+      const gross = amount * rate;
+      const tax = gross * 0.15;
+      const net = gross - tax - bagkur;
+      const annual = gross * 12;
+
+      document.getElementById("grossTry").textContent = fmt(gross);
+      document.getElementById("taxTry").textContent = fmt(tax);
+      document.getElementById("netTry").textContent = fmt(net);
+      document.getElementById("annualGross").textContent = fmt(annual);
+
+      const alertBox = document.getElementById("limitAlert");
+      alertBox.style.display = annual > LIMIT_2026 ? "block" : "none";
+    }
+
+    async function loadRates() {
+      try {
+        const res = await fetch("./rates.json?t=" + Date.now());
+        if (!res.ok) throw new Error("No rates.json");
+        const data = await res.json();
+        if (data.USD && data.EUR) rates = data;
+      } catch (_) {}
+      document.getElementById("rateInfo").textContent =
+        `TCMB Satış — USD: ${rates.USD.toFixed(4)} ₺ | EUR: ${rates.EUR.toFixed(4)} ₺`;
+      document.getElementById("rateDate").textContent = `Güncelleme: ${rates.updated}`;
+      calculate();
+    }
+
+    ["amount", "currency", "bagkur"].forEach((id) =>
+      document.getElementById(id).addEventListener("input", calculate)
+    );
+    loadRates();
+  </script>
+</body>
+</html>

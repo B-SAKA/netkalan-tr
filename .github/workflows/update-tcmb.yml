@@ -1,0 +1,51 @@
+name: Update TCMB Rates
+
+on:
+  schedule:
+    - cron: "45 12 * * 1-5" # Hafta ici her gun 15:45 TR saati
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-tcmb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch official TCMB XML and generate rates.json
+        run: |
+          python3 - << 'EOF'
+          import json, urllib.request, xml.etree.ElementTree as ET
+          from datetime import datetime, timezone, timedelta
+
+          url = "https://www.tcmb.gov.tr/kurlar/today.xml"
+          req = urllib.request.Request(url, headers={"User-Agent": "NetKalanBot/1.0"})
+          with urllib.request.urlopen(req, timeout=20) as resp:
+              root = ET.fromstring(resp.read())
+
+          rates = {}
+          for cur in root.findall("Currency"):
+              code = cur.attrib.get("CurrencyCode")
+              if code in ("USD", "EUR"):
+                  val = cur.findtext("ForexSelling") or cur.findtext("ForexBuying")
+                  rates[code] = float(val)
+
+          tr_time = datetime.now(timezone(timedelta(hours=3))).strftime("%d.%m.%Y %H:%M")
+          payload = {
+              "USD": rates["USD"],
+              "EUR": rates["EUR"],
+              "updated": root.attrib.get("Tarih", tr_time)
+          }
+          with open("rates.json", "w", encoding="utf-8") as f:
+              json.dump(payload, f, ensure_ascii=False, indent=2)
+          EOF
+
+      - name: Commit updated rates.json
+        run: |
+          git config user.name "netkalan-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add rates.json
+          git diff --staged --quiet || git commit -m "chore: update TCMB rates"
+          git push
